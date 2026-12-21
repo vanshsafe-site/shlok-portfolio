@@ -3,25 +3,75 @@ import {db,load,theme,defaults} from './lib'
 
 export default function Admin(){
   const [session,setSession] = useState(), [msg,setMsg] = useState('')
+  const [email,setEmail] = useState('')
+  const [authMode,setAuthMode] = useState(() => new URLSearchParams(location.search).get('mode')==='reset-password' ? 'reset' : 'login')
+  const [busy,setBusy] = useState(false)
   useEffect(()=>{
     if(!db) return
     db.auth.getSession().then(r=>setSession(r.data.session))
-    const {data} = db.auth.onAuthStateChange((_,s)=>setSession(s))
+    const {data} = db.auth.onAuthStateChange((event,s)=>{
+      setSession(s)
+      if(event==='PASSWORD_RECOVERY') setAuthMode('reset')
+    })
     return ()=>data.subscription.unsubscribe()
   },[])
   if(!db) return <p className="p-8">Add your Supabase keys to .env, then restart the dev server.</p>
-  if(session) return <Editor/>
+  if(session && authMode!=='reset') return <Editor/>
   const login = async e => {
     e.preventDefault()
     const f = new FormData(e.target)
+    setBusy(true)
     const {error} = await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')})
+    setBusy(false)
     setMsg(error?.message || '')
   }
+  const requestPasswordReset = async e => {
+    e.preventDefault()
+    setBusy(true)
+    setMsg('')
+    const redirectTo = new URL('/admin',window.location.origin)
+    redirectTo.searchParams.set('mode','reset-password')
+    const {error} = await db.auth.resetPasswordForEmail(email,{redirectTo:redirectTo.toString()})
+    setBusy(false)
+    setMsg(error ? error.message : 'If an account exists for this email, a password reset link is on its way.')
+  }
+  const updatePassword = async e => {
+    e.preventDefault()
+    const f = new FormData(e.target)
+    const password = f.get('password')
+    if(password!==f.get('confirmPassword')) return setMsg('Passwords do not match.')
+    setBusy(true)
+    setMsg('')
+    const {error} = await db.auth.updateUser({password})
+    setBusy(false)
+    if(error) return setMsg(error.message)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('mode')
+    window.history.replaceState(null,'',url)
+    setAuthMode('login')
+    setMsg('Password updated.')
+  }
+  const formClass = 'max-w-sm mx-auto mt-32 flex flex-col gap-3 p-6'
+  if(authMode==='reset') return <form onSubmit={updatePassword} className={formClass}>
+    <h1 className="text-headline-md">Set a new password</h1>
+    <input name="password" type="password" required minLength="6" placeholder="New password" className="bg-glass-surface rounded"/>
+    <input name="confirmPassword" type="password" required minLength="6" placeholder="Confirm new password" className="bg-glass-surface rounded"/>
+    <button disabled={busy} className="bg-dark-primary-container rounded p-2">{busy?'Updating…':'Update password'}</button>
+    <p role="alert">{msg}</p>
+  </form>
+  if(authMode==='forgot') return <form onSubmit={requestPasswordReset} className={formClass}>
+    <h1 className="text-headline-md">Reset your password</h1>
+    <input name="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" className="bg-glass-surface rounded"/>
+    <button disabled={busy} className="bg-dark-primary-container rounded p-2">{busy?'Sending…':'Send reset link'}</button>
+    <button type="button" onClick={()=>{setAuthMode('login');setMsg('')}}>Back to sign in</button>
+    <p role="status">{msg}</p>
+  </form>
   return <form onSubmit={login} className="max-w-sm mx-auto mt-32 flex flex-col gap-3 p-6">
     <h1 className="text-headline-md">Admin sign in</h1>
-    <input name="email" type="email" required placeholder="Email" className="bg-glass-surface rounded"/>
+    <input name="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" className="bg-glass-surface rounded"/>
     <input name="password" type="password" required placeholder="Password" className="bg-glass-surface rounded"/>
-    <button className="bg-dark-primary-container rounded p-2">Sign in</button>
+    <button disabled={busy} className="bg-dark-primary-container rounded p-2">{busy?'Signing in…':'Sign in'}</button>
+    <button type="button" onClick={()=>{setAuthMode('forgot');setMsg('')}}>Forgot password?</button>
     <p role="alert">{msg}</p>
   </form>
 }
