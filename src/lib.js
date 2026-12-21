@@ -4,6 +4,12 @@ const {VITE_SUPABASE_URL:url, VITE_SUPABASE_ANON_KEY:key} = import.meta.env
 export const db = url && key ? createClient(url,key) : null
 export const defaults = {html:fallback, title:'Shlok Srivastava | AI & ML Portfolio', bg:'#060D1E', accent:'#60A5FA'}
 
+export function isPasswordRecoveryRedirect(){
+  const query = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.slice(1))
+  return query.get('mode')==='reset-password' || query.get('type')==='recovery' || hash.get('type')==='recovery'
+}
+
 export async function load(){
   if(!db) return defaults
   const {data,error} = await db.from('site').select().eq('id',1).maybeSingle()

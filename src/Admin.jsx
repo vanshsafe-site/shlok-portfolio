@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
-import {db,load,theme,defaults} from './lib'
+import {db,load,theme,defaults,isPasswordRecoveryRedirect} from './lib'
 
 export default function Admin(){
   const [session,setSession] = useState(), [msg,setMsg] = useState('')
   const [email,setEmail] = useState('')
-  const [authMode,setAuthMode] = useState(() => new URLSearchParams(location.search).get('mode')==='reset-password' ? 'reset' : 'login')
+  const [authMode,setAuthMode] = useState(() => isPasswordRecoveryRedirect() ? 'reset' : 'login')
   const [busy,setBusy] = useState(false)
   useEffect(()=>{
     if(!db) return
@@ -47,6 +47,8 @@ export default function Admin(){
     if(error) return setMsg(error.message)
     const url = new URL(window.location.href)
     url.searchParams.delete('mode')
+    url.searchParams.delete('type')
+    url.hash = ''
     window.history.replaceState(null,'',url)
     setAuthMode('login')
     setMsg('Password updated.')
