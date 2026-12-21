@@ -2,7 +2,7 @@ import {createClient} from '@supabase/supabase-js'
 import fallback from './default.html?raw'
 const {VITE_SUPABASE_URL:url, VITE_SUPABASE_ANON_KEY:key} = import.meta.env
 export const db = url && key ? createClient(url,key) : null
-export const defaults = {html:fallback, title:'Shlok Shrivastav | AI & ML Portfolio', bg:'#060D1E', accent:'#60A5FA'}
+export const defaults = {html:fallback, title:'Shlok Srivastava | AI & ML Portfolio', bg:'#060D1E', accent:'#60A5FA'}
 
 export async function load(){
   if(!db) return defaults
